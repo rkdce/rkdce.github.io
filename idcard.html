@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Holy Crown School – ID Card Printer</title>
+<style>
+  :root { --navy:#23477f; --yellow:#f8b638; --ink:#111; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial,Helvetica,sans-serif; color:#222; background:#f3f5f8; }
+  .toolbar { position:sticky; top:0; z-index:5; padding:14px 18px; background:#fff; border-bottom:1px solid #d8dee8; box-shadow:0 2px 8px #0000000d; }
+  .toolbar h1 { margin:0 0 10px; font-size:18px; color:var(--navy); }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+  .field { display:flex; flex-direction:column; gap:4px; font-size:12px; font-weight:700; }
+  input,select,button { font:inherit; }
+  input,select { min-width:120px; padding:8px; border:1px solid #b9c3d1; border-radius:5px; background:white; }
+  #sheetId { width:260px; } #sheetName { width:140px; }
+  button { padding:9px 14px; border:0; border-radius:5px; background:var(--navy); color:white; cursor:pointer; font-weight:700; }
+  button.secondary { background:#5b6573; }
+  button:disabled { opacity:.55; cursor:wait; }
+  #status { margin-top:8px; font-size:13px; color:#4b5563; }
+  #status.error { color:#b42318; }
+  #status.success { color:#067647; }
+  .hint { margin-top:6px; font-size:11px; color:#687385; }
+  #cards { display:grid; grid-template-columns:repeat(3,54mm); gap:1mm; justify-content:center; padding:8mm 5mm; }
+  .id-card { position:relative; width:54mm; height:85.6mm; overflow:hidden; background:#fff; color:#080808; page-break-inside:avoid; break-inside:avoid; border:0.25mm solid #d8d8d8; }
+  .school-head { position:relative; height:27mm; background:linear-gradient(135deg, #ffa900 0 17%, transparent 17%), linear-gradient(180deg, #204d88 0%, #17477f 100%); color:#fff; text-align:center; padding:2.3mm 1mm 0 12.5mm; border-bottom:4mm solid var(--yellow); }
+  .school-head:after { content:""; position:absolute; left:0; bottom:-4mm; width:100%; height:4mm; background:var(--yellow); clip-path:polygon(0 0,100% 0,100% 100%,93% 100%,88% 0,0 0); }
+  .logo { position:absolute; left:1mm; top:1.4mm; width:11mm; height:11mm; object-fit:contain; border-radius:50%; background:#fff; padding:.3mm; }
+  .school-name { font-size:9.5pt; line-height:1.04; font-weight:900; white-space:nowrap; letter-spacing:-.18px; text-shadow:0 .1mm .2mm #102c50; }
+  .school-sub { font-size:6.2pt; line-height:1.28; font-weight:800; margin-top:1mm; }
+  .photo-wrap { position:absolute; z-index:2; top:17.5mm; left:50%; transform:translateX(-50%); width:18mm; height:21mm; padding:1mm; border:0.45mm solid #111; border-radius:1.5mm; background:#fff; box-shadow:0 0 0 .4mm #d6b45b; }
+  .photo { width:100%; height:100%; object-fit:cover; display:block; background:#e7e7e7; }
+  .admission-tag { position:absolute; top:39.8mm; left:2mm; right:2mm; text-align:center; color:#173e70; font-size:7.1pt; line-height:1; font-weight:900; white-space:nowrap; }
+  .name-bar { position:absolute; top:43mm; left:3mm; right:3mm; height:5.2mm; padding:.6mm .8mm; text-align:center; background:#ffb000; border-radius:1.2mm; font-size:8.4pt; font-weight:900; line-height:1; text-transform:uppercase; overflow:hidden; white-space:nowrap; display:flex; align-items:center; justify-content:center; }
+  .details { position:absolute; top:49.5mm; left:4.5mm; right:7.5mm; font-size:6.7pt; line-height:1.12; font-weight:500; color:#111827; }
+  .detail { display:grid; grid-template-columns:15mm minmax(0,1fr); column-gap:.45mm; min-height:3.25mm; align-items:start; padding:0; margin:0; border:0; }
+  .detail-label { position:relative; display:block; width:15mm; box-sizing:border-box; padding-right:1.8mm; color:#263449; font-weight:600; white-space:nowrap; line-height:1.12; }
+  .detail-value { display:block; min-width:0; white-space:normal; overflow:visible; overflow-wrap:anywhere; text-transform:uppercase; font-weight:500; color:#111827; line-height:1.12; }
+  .photo-placeholder { display:flex; align-items:center; justify-content:center; color:#777; font-size:6pt; font-weight:700; }
+  .detail .value { overflow-wrap:anywhere; text-transform:uppercase; }
+  .vertical { position:absolute; right:1mm; top:49mm; writing-mode:vertical-rl; text-orientation:mixed; white-space:nowrap; font-size:4.5pt; line-height:1; letter-spacing:.12px; color:#23477f; font-weight:800; background:transparent; border:0; padding:0; display:flex; align-items:center; justify-content:center; }
+  .validity { position:absolute; left:.8mm; top:49.8mm; height:21mm; writing-mode:vertical-rl; text-orientation:mixed; white-space:nowrap; font-size:6pt; letter-spacing:.65px; word-spacing:.8px; color:#23477f; font-weight:800; }
+  .signature { position:absolute; right:3mm; bottom:7.2mm; width:18mm; height:9mm; object-fit:contain; }
+  .principal { position:absolute; right:3mm; bottom:4.8mm; width:18mm; text-align:center; font-size:6.2pt; line-height:1.1; font-weight:900; color:#102b4e; letter-spacing:.25px; z-index:2; }
+  .phone { position:absolute; bottom:0; left:0; right:0; height:4.5mm; display:flex; align-items:center; justify-content:center; background:var(--navy); color:#fff; font-size:5.8pt; font-weight:700; white-space:nowrap; }
+  /* Professional faculty identity card: intentionally distinct from student design */
+  .teacher-card { background:#f7fafc; border:0.35mm solid #b8c8d8; color:#14283f; }
+  .teacher-watermark { position:absolute; left:0; top:17.3mm; width:100%; height:63.8mm; object-fit:fill; opacity:.055; z-index:0; pointer-events:none; }
+  .teacher-card > :not(.teacher-watermark) { position:relative; }
+  .teacher-card .teacher-head { position:absolute; z-index:3; }
+  .teacher-card .faculty-ribbon { position:absolute; z-index:3; }
+  .teacher-card .teacher-photo-wrap { position:absolute; z-index:2; }
+  .teacher-card .teacher-name, .teacher-card .teacher-designation { position:absolute; z-index:2; }
+  .teacher-card .teacher-details { position:absolute; z-index:2; }
+  .teacher-card .teacher-signature, .teacher-card .teacher-principal { position:absolute; z-index:2; }
+  .teacher-card .teacher-bottom { position:absolute; z-index:3; }
+  .teacher-head { position:absolute; inset:0 0 auto 0; height:13.5mm; box-sizing:border-box; padding:1.5mm 1mm 0 9.5mm; color:#fff; text-align:center; background:linear-gradient(115deg,#102b46 0%,#174e67 68%,#168b86 100%); }
+  .teacher-head:after { content:""; position:absolute; left:0; right:0; bottom:0; height:.8mm; background:#d9b66c; }
+  .teacher-card .logo { left:1mm; top:1.7mm; width:8.5mm; height:8.5mm; }
+  .teacher-school { font-size:9pt; line-height:1.05; font-weight:900; white-space:nowrap; letter-spacing:-.2px; text-align:center; }
+  .teacher-sub { margin-top:.7mm; font-size:5.3pt; line-height:1.16; font-weight:800; text-align:center; }
+  .faculty-ribbon { position:absolute; top:14.2mm; left:0; right:0; height:3.1mm; background:#e8eff4; color:#174e67; text-align:center; font-size:6.2pt; line-height:3.1mm; font-weight:900; letter-spacing:1px; border-bottom:.2mm solid #d3e0e8; }
+  .teacher-photo-wrap { position:absolute; top:18.5mm; left:50%; transform:translateX(-50%); width:18.5mm; height:20mm; padding:.65mm; background:#fff; border:.4mm solid #168b86; border-radius:1.7mm; box-shadow:0 .6mm 1.4mm #19364a25; }
+  .teacher-photo { width:100%; height:100%; display:block; object-fit:cover; object-position:center 30%; }
+  .teacher-name { position:absolute; top:39.2mm; left:2mm; right:2mm; height:auto; max-height:8mm; text-align:center; color:#102b46; font-size:9.4pt; line-height:1.02; font-weight:900; text-transform:uppercase; white-space:normal; overflow-wrap:break-word; word-break:normal; overflow:visible; }
+  .teacher-designation { position:absolute; top:43.5mm; left:5mm; right:5mm; text-align:center; color:#16827e; font-size:7.2pt; line-height:1.05; font-weight:900; letter-spacing:.8px; text-transform:uppercase; }
+  .teacher-details { position:absolute; top:47mm; left:3.2mm; right:3.2mm; height:24mm; overflow:hidden; font-size:6.7pt; line-height:1.14; color:#24364a; z-index:2; }
+  .teacher-detail { display:grid; grid-template-columns:11mm minmax(0,1fr); gap:.55mm; margin-bottom:.65mm; align-items:start; }
+  .teacher-detail b { color:#174e67; font-size:6.3pt; font-weight:900; letter-spacing:0; white-space:nowrap; }
+  .teacher-detail span { min-width:0; overflow-wrap:break-word; word-break:normal; white-space:normal; color:#1c2938; font-size:6.9pt; line-height:1.13; font-weight:500; }
+  .teacher-bottom { position:absolute; bottom:0; left:0; right:0; height:4.5mm; display:flex; align-items:center; justify-content:center; background:#102b46; color:#fff; font-size:5.2pt; font-weight:800; white-space:nowrap; letter-spacing:.1px; }
+  .teacher-signature { position:absolute; right:2mm; bottom:6.8mm; width:25mm; height:10mm; object-fit:contain; z-index:2; }
+  .teacher-principal { position:absolute; right:2mm; bottom:4.65mm; width:19mm; text-align:center; color:#174e67; font-size:6.5pt; font-weight:900; letter-spacing:.1px; z-index:2; }
+  .empty { grid-column:1/-1; text-align:center; color:#667085; padding:40px 10px; }
+  @page { size:A4 portrait; margin:8mm; }
+  @media print {
+    body { background:#fff; }
+    .toolbar { display:none !important; }
+    #cards { padding:0; gap:2mm; grid-template-columns:repeat(3,54mm); justify-content:center; }
+    .id-card { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+  @media screen and (max-width:650px) {
+    #cards { grid-template-columns:repeat(2,54mm); justify-content:start; overflow-x:auto; }
+  }
+
+  /* Flow-based teacher layout: no fixed vertical coordinates for variable text. */
+  .teacher-card { overflow:hidden; }
+  .teacher-card .teacher-content {
+    position:absolute; left:2.5mm; right:2.5mm; top:18.5mm; bottom:4.5mm;
+    display:flex; flex-direction:column; align-items:stretch;
+    gap:.55mm; z-index:2; min-height:0;
+  }
+  .teacher-card .teacher-photo-wrap {
+    position:relative; top:auto; left:auto; transform:none;
+    align-self:center; flex:0 0 19mm; width:18mm; height:19mm;
+    margin:0 0 .45mm; box-sizing:border-box;
+  }
+  .teacher-card .teacher-name {
+    position:relative; top:auto; left:auto; right:auto;
+    flex:0 0 auto; height:auto; max-height:none; max-width:100%;
+    margin:0; padding:0 .4mm; overflow:visible;
+    font-size:9.4pt; line-height:1.02; white-space:normal;
+    overflow-wrap:break-word; word-break:normal;
+  }
+  .teacher-card .teacher-designation {
+    position:relative; top:auto; left:auto; right:auto;
+    flex:0 0 auto; margin:0 0 .55mm; padding:0;
+    font-size:7.2pt; line-height:1.05;
+  }
+  .teacher-card .teacher-details {
+    position:relative; top:auto; left:auto; right:auto;
+    flex:1 1 auto; min-height:0; height:auto; width:100%;
+    display:flex; flex-direction:column; justify-content:flex-start;
+    gap:.55mm; margin:0; padding:0;
+    overflow:visible; font-size:6.6pt; line-height:1.12;
+  }
+  .teacher-card .teacher-detail {
+    display:grid; grid-template-columns:14mm minmax(0,1fr);
+    gap:.55mm; margin:0; padding:0; align-items:start;
+    flex:0 0 auto; min-width:0;
+  }
+  .teacher-card .teacher-detail b {
+    display:block; min-width:0; white-space:normal;
+    font-size:6pt; line-height:1.12; font-weight:900;
+  }
+  .teacher-card .teacher-detail span {
+    display:block; min-width:0; white-space:normal;
+    overflow-wrap:anywhere; word-break:normal;
+    font-size:6.5pt; line-height:1.12;
+  }
+  .teacher-card .teacher-detail .teacher-email {
+    white-space:nowrap; overflow-wrap:normal; word-break:normal;
+    font-size:6.2pt;
+  }
+  .teacher-card .teacher-sign-area {
+    position:relative; flex:0 0 7.8mm; min-height:7.8mm;
+    display:flex; flex-direction:column; align-items:flex-end;
+    justify-content:flex-end; margin-top:auto; padding:0 .5mm 0 0;
+  }
+  .teacher-card .teacher-signature {
+    position:relative; right:auto; bottom:auto;
+    display:block; width:21mm; height:5.5mm; object-fit:contain;
+    margin:0; flex:0 0 6mm;
+  }
+  .teacher-card .teacher-principal {
+    position:relative; right:auto; bottom:auto;
+    display:block; width:21mm; height:2.1mm;
+    margin:0; padding:0; text-align:center;
+    font-size:6.5pt; line-height:2.2mm; font-weight:900;
+  }
+
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+<section class="toolbar">
+  <h1>Holy Crown School – Student ID Card Printer</h1>
+  <div class="controls">
+    <!-- BACKGROUND CONFIG: Change the Google Sheet ID below when needed. This setting is hidden from users. -->
+    <input type="hidden" id="sheetId" value="1eh9UAQ4F8W5UlNchsJ6Td5xHow0e9BI16iw68Y2MLi8">
+    <label class="field">Select sheet
+      <select id="sheetName">
+        <option value="student" selected>Student</option>
+        <option value="teacher">Teacher</option>
+      </select>
+    </label>
+    <!-- BACKGROUND CONFIG: Change the Drive image service URL below when needed. This setting is hidden from users. -->
+    <input type="hidden" id="imageProxyUrl" value="https://script.google.com/macros/s/AKfycbyvZ0a7pPvpnSzp1EJdDYpX-32OOEDG6WNYJ9G5YdurKEQ8Xi_Gf9eVT_SvnPaAcooFUA/exec">
+    <label class="field">Class
+      <select id="classFilter">
+        <option value="">All classes</option>
+      </select>
+    </label>
+    <label class="field" style="display:none">Section
+      <select id="sectionFilter">
+        <option value="">All sections</option>
+      </select>
+    </label>
+    <button id="loadBtn" onclick="loadSheet()">Load students</button>
+    <button onclick="window.print()">Print ID cards</button>
+    <button id="saveJpegBtn" class="secondary" onclick="saveCardsAsJpeg()">Save cards as JPEG</button>
+    <button class="secondary" onclick="clearCards()">Clear</button>
+  </div>
+  <div id="status">Paste the Google Sheet ID and click “Load students”.</div>
+  <div class="hint">For reliable photo display and JPEG export, deploy the supplied Apps Script image service and paste its Web App URL above. The service only returns images listed in column B of this student sheet, plus the school logo and principal signature.</div>
+</section>
+
+<main id="cards"><div class="empty">No student records loaded.</div></main>
+
+<script>
+const SCHOOL = {
+  name: "HOLY CROWN SCHOOL",
+  affiliation: "C. B. S. E., New Delhi - 230263",
+  address1: "MASIMPUR, ARUNACHAL,",
+  address2: "SILCHAR, ASSAM",
+  phone: "+919954129910",
+  logoUrl: "https://drive.google.com/thumbnail?id=1OsbIvgHwRlClguNCw4dqTSPlixBNYu--&sz=w300" // School crest taken from the supplied ID-card reference
+};
+
+// Header names are matched flexibly (case, spaces, dots and underscores are ignored).
+// Expected columns: Name, F. Name, D.O.B., Adm. No., Class, Contact No., Address, Photo URL.
+// You can rename these here if your Google Sheet uses different headings.
+const COLUMN_ALIASES = {
+  admission: ["admno", "admissionnumber", "admnumber"],
+  photo: ["photo", "photourl", "studentphoto", "imageurl"],
+  name: ["studentname", "name"],
+  father: ["fathersname", "fathername"],
+  mother: ["mothersname", "mothername"],
+  className: ["class", "classname", "studentsclass"],
+  dob: ["dob", "dateofbirth"],
+  contact: ["mno", "mobileno", "phoneno", "contactnumber", "phno"],
+  address: ["address"]
+};
+
+let allStudents = [];
+let currentSheetType = 'student';
+
+function normalize(s) {
+  return String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function csvParse(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  for (let i=0; i<text.length; i++) {
+    const ch = text[i];
+    if (ch === '"') {
+      if (quoted && text[i+1] === '"') { cell += '"'; i++; }
+      else quoted = !quoted;
+    } else if (ch === "," && !quoted) {
+      row.push(cell); cell = "";
+    } else if ((ch === "\n" || ch === "\r") && !quoted) {
+      if (ch === "\r" && text[i+1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some(v => v.trim() !== "")) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some(v => v.trim() !== "")) rows.push(row);
+  return rows;
+}
+function mapHeaders(headers) {
+  const normalized = headers.map(normalize);
+  const result = {};
+  for (const [field, aliases] of Object.entries(COLUMN_ALIASES)) {
+    const index = normalized.findIndex(h => aliases.includes(h));
+    result[field] = index;
+  }
+  return result;
+}
+function getVal(row, index) { return index >= 0 ? String(row[index] ?? "").trim() : ""; }
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function safeImageUrl(url) {
+  const value = String(url || "").trim();
+  if (!value) return "";
+  // Accept direct HTTP(S) image URLs. Convert common Google Drive share links.
+  const drive = value.match(/drive\.google\.com\/file\/d\/([^/]+)/) || value.match(/[?&]id=([^&]+)/);
+  if (drive && value.includes("drive.google.com")) return "https://drive.google.com/thumbnail?id=" + drive[1] + "&sz=w600";
+  return /^https?:\/\//i.test(value) ? value : "";
+}
+function showStatus(message, error=false) {
+  const el = document.getElementById("status");
+  el.textContent = message;
+  el.className = error ? "error" : "";
+}
+function loadSheet() {
+  const id = document.getElementById("sheetId").value.trim();
+  const sheetName = document.getElementById("sheetName").value.trim();
+  const btn = document.getElementById("loadBtn");
+
+  if (!id) {
+    showStatus("Please enter the Google Sheet ID.", true);
+    return;
+  }
+  if (!sheetName) {
+    showStatus("Please select Student or Teacher sheet.", true);
+    return;
+  }
+
+  btn.disabled = true;
+  showStatus("Connecting to Google Sheets…");
+
+  const oldScript = document.getElementById("gviz-script");
+  if (oldScript) oldScript.remove();
+  if (window.__sheetLoadTimer) clearTimeout(window.__sheetLoadTimer);
+
+  // Keep the Google Visualization callback method used by the earlier
+  // working version. Do not use a custom responseHandler query parameter.
+  window.google = window.google || {};
+  window.google.visualization = window.google.visualization || {};
+  window.google.visualization.Query = window.google.visualization.Query || {};
+
+  window.google.visualization.Query.setResponse = function(response) {
+    clearTimeout(window.__sheetLoadTimer);
+    btn.disabled = false;
+
+    if (!response || response.status === "error" || !response.table) {
+      const reason = response && response.errors
+        ? response.errors.map(e => e.detailed_message || e.message).join("; ")
+        : "";
+      showStatus(reason || "Google Sheets returned no data. Check sharing permission and the selected tab.", true);
+      return;
+    }
+
+    const table = response.table;
+    const rows = table.rows || [];
+
+    const cellText = (row, index) => {
+      const c = row && row.c ? row.c[index] : null;
+      if (!c) return "";
+      return String(c.f != null ? c.f : (c.v == null ? "" : c.v)).trim();
+    };
+
+    currentSheetType = sheetName.toLowerCase();
+    let firstDataRow = 0;
+
+    if (currentSheetType === "teacher") {
+      // Teacher columns A-I:
+      // Name, Photo, Father's name, DOB, email id, Designation,
+      // Address, Contact No., Blood Group.
+      const headerWords = [
+        ["name", "teachername"], ["photo", "imagedata", "photourl"],
+        ["fathersname", "fathername"], ["dob", "dateofbirth"],
+        ["emailid", "email"], ["designation"], ["address"],
+        ["contactno", "contactnumber", "mobileno"], ["bloodgroup"]
+      ];
+      for (let ri = 0; ri < Math.min(rows.length, 10); ri++) {
+        let matches = 0;
+        for (let ci = 0; ci < 9; ci++) {
+          if (headerWords[ci].includes(normalize(cellText(rows[ri], ci)))) matches++;
+        }
+        if (matches >= 5) { firstDataRow = ri + 1; break; }
+      }
+      allStudents = rows.slice(firstDataRow).map(r => ({
+        recordType: "teacher",
+        admission: "",
+        photo: safeImageUrl(cellText(r, 1)),
+        name: cellText(r, 0),
+        father: cellText(r, 2),
+        dob: cellText(r, 3),
+        email: cellText(r, 4),
+        designation: cellText(r, 5),
+        address: cellText(r, 6),
+        contact: cellText(r, 7),
+        bloodGroup: cellText(r, 8),
+        className: "Teachers"
+      })).filter(t => t.name);
+    } else {
+      // Student columns A-I:
+      // Admission No, Photo, Student Name, Father, Mother, Class, DOB, Mobile, Address.
+      const headerWords = [
+        ["admno", "admissionnumber", "admissionno"],
+        ["photo", "photourl", "imagedata"],
+        ["studentname", "name"],
+        ["fathersname", "fathername"],
+        ["mothersname", "mothername"],
+        ["class", "classname", "studentsclass"],
+        ["dob", "dateofbirth"],
+        ["mno", "mobileno", "phoneno", "contactno"],
+        ["address"]
+      ];
+      for (let ri = 0; ri < Math.min(rows.length, 10); ri++) {
+        let matches = 0;
+        for (let ci = 0; ci < 9; ci++) {
+          if (headerWords[ci].includes(normalize(cellText(rows[ri], ci)))) matches++;
+        }
+        if (matches >= 5) { firstDataRow = ri + 1; break; }
+      }
+      allStudents = rows.slice(firstDataRow).map(r => ({
+        recordType: "student",
+        admission: cellText(r, 0),
+        photo: safeImageUrl(cellText(r, 1)),
+        name: cellText(r, 2),
+        father: cellText(r, 3),
+        mother: cellText(r, 4),
+        className: cellText(r, 5),
+        dob: cellText(r, 6),
+        contact: cellText(r, 7),
+        address: cellText(r, 8)
+      })).filter(st => st.name || st.admission);
+    }
+    populateFilters();
+    renderCards();
+
+    showStatus(
+      allStudents.length
+        ? allStudents.length + (currentSheetType === "teacher" ? " teacher record(s) loaded successfully." : " student record(s) loaded successfully.")
+        : "Connected, but no records were found under the headings.",
+      allStudents.length === 0
+    );
+  };
+
+  window.__sheetLoadTimer = setTimeout(() => {
+    btn.disabled = false;
+    showStatus(
+      "Connection timed out. Check that the spreadsheet is shared as Anyone with the link – Viewer, and verify the Sheet ID and GID.",
+      true
+    );
+  }, 25000);
+
+  const script = document.createElement("script");
+  script.id = "gviz-script";
+  script.onerror = function() {
+    clearTimeout(window.__sheetLoadTimer);
+    btn.disabled = false;
+    showStatus(
+      "Google Sheets could not be reached. Check internet access, sharing permissions, Sheet ID and sheet name.",
+      true
+    );
+  };
+
+  // Select the tab by its visible sheet name instead of its numeric GID.
+  // headers=0 returns the heading row as data so the code can find it even
+  // when the sheet has blank rows above it.
+  script.src =
+    "https://docs.google.com/spreadsheets/d/" + encodeURIComponent(id) +
+    "/gviz/tq?tqx=out:json&sheet=" + encodeURIComponent(sheetName) + "&headers=0";
+
+  document.head.appendChild(script);
+}
+function populateFilters() {
+  const classEl = document.getElementById("classFilter");
+  const sectionEl = document.getElementById("sectionFilter");
+  const oldClass = classEl.value, oldSection = sectionEl.value;
+  const classes = [...new Set(allStudents.map(s=>s.className).filter(Boolean))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const sections = [...new Set(allStudents.map(s=>s.section).filter(Boolean))].sort();
+  classEl.innerHTML = '<option value="">All classes</option>' + classes.map(v=>`<option>${escapeHtml(v)}</option>`).join("");
+  sectionEl.innerHTML = '<option value="">All sections</option>' + sections.map(v=>`<option>${escapeHtml(v)}</option>`).join("");
+  classEl.value = classes.includes(oldClass) ? oldClass : "";
+  sectionEl.value = sections.includes(oldSection) ? oldSection : "";
+  classEl.onchange = renderCards; sectionEl.onchange = renderCards;
+}
+function cardHTML(s) {
+  const photo = s.photo
+    ? `<img class="${s.recordType === "teacher" ? "teacher-photo" : "photo"}" data-original-src="${escapeHtml(s.photo)}" src="${escapeHtml(s.photo)}" alt="${s.recordType === "teacher" ? "Teacher" : "Student"} photo" onerror="this.style.display='none'">`
+    : `<div class="${s.recordType === "teacher" ? "teacher-photo" : "photo photo-placeholder"}">PHOTO</div>`;
+  const logo = SCHOOL.logoUrl ? `<img class="logo" data-original-src="${escapeHtml(SCHOOL.logoUrl)}" src="${escapeHtml(SCHOOL.logoUrl)}" alt="School logo">` : "";
+  const signatureUrl = "https://drive.google.com/thumbnail?id=1gBLNpSaZWJ_rV7o8UY3M6mZjkra3rbwW&sz=w500";
+
+  if (s.recordType === "teacher") {
+    const detail = (label,value,extraClass="") => `<div class="teacher-detail"><b>${label} :</b><span class="${extraClass}">${escapeHtml(value || "—")}</span></div>`;
+    const key = s.name || "Teacher";
+    return `<article class="id-card teacher-card" data-admission="" data-card-key="${escapeHtml(key)}" data-class="Teachers">
+      <header class="teacher-head">${logo}<div class="teacher-school">${escapeHtml(SCHOOL.name)}</div>
+        <div class="teacher-sub">${escapeHtml(SCHOOL.affiliation)}<br>${escapeHtml(SCHOOL.address1)} ${escapeHtml(SCHOOL.address2)}</div>
+      </header>
+      <div class="faculty-ribbon">FACULTY • IDENTITY CARD</div>
+      <img class="teacher-watermark" data-original-src="${escapeHtml(SCHOOL.logoUrl)}" src="${escapeHtml(SCHOOL.logoUrl)}" alt="" aria-hidden="true">
+      <div class="teacher-content">
+        <div class="teacher-photo-wrap">${photo}</div>
+        <div class="teacher-name">${escapeHtml(s.name)}</div>
+        <div class="teacher-designation">${escapeHtml(s.designation || "TEACHING STAFF")}</div>
+        <div class="teacher-details">
+          ${detail("F. Name",s.father)}
+          ${detail("D.O.B.",s.dob)}
+          ${detail("EMAIL",s.email,"teacher-email")}
+          ${detail("CONTACT",s.contact)}
+          ${detail("BLOOD",s.bloodGroup)}
+          ${detail("ADDRESS",s.address)}
+        </div>
+        <div class="teacher-sign-area">
+          <img class="teacher-signature" data-original-src="${signatureUrl}" src="${signatureUrl}" alt="Principal signature">
+          <div class="teacher-principal">${/^(principal|vice\s*principal)$/i.test(String(s.designation || "").trim()) ? "M.D" : "PRINCIPAL"}</div>
+        </div>
+      </div>
+      <footer class="teacher-bottom">HOLY CROWN SCHOOL  •  ${escapeHtml(SCHOOL.phone)}</footer>
+    </article>`;
+  }
+
+  const detail = (label,value) => `<div class="detail"><span class="detail-label">${label}<span class="detail-colon">:</span></span><span class="detail-value">${escapeHtml(value || "—")}</span></div>`;
+  return `<article class="id-card" data-admission="${escapeHtml(s.admission || "")}" data-card-key="${escapeHtml(s.admission || s.name || "")}" data-class="${escapeHtml(s.className || "Unassigned")}">
+    <header class="school-head">${logo}<div class="school-name">${escapeHtml(SCHOOL.name)}</div>
+      <div class="school-sub">${escapeHtml(SCHOOL.affiliation)}<br>${escapeHtml(SCHOOL.address1)}<br>${escapeHtml(SCHOOL.address2)}</div>
+    </header>
+    <div class="photo-wrap">${photo}</div>
+    <div class="admission-tag">ADMISSION NO.: ${escapeHtml(s.admission || "—")}</div>
+    <div class="name-bar">${escapeHtml(s.name)}</div>
+    <div class="validity">SESSION 2026-27</div>
+    <div class="details">
+      ${detail("F. Name",s.father)}
+      ${detail("M. Name",s.mother)}
+      ${detail("D.O.B.",s.dob)}
+      ${detail("Class",s.className)}
+      ${detail("Contact No.",s.contact)}
+      ${detail("Address",s.address)}
+    </div>
+    <div class="vertical"><span>STUDENT IDENTITY CARD</span></div>
+    <img class="signature" data-original-src="${signatureUrl}" src="${signatureUrl}" alt="Principal signature">
+    <div class="principal">PRINCIPAL</div>
+    <footer class="phone">School Ph. No.: ${escapeHtml(SCHOOL.phone)}</footer>
+  </article>`;
+}
+
+function fitCardText() {
+  document.querySelectorAll(".name-bar, .admission-tag, .school-name, .phone, .teacher-school").forEach(el => {
+    const base = parseFloat(getComputedStyle(el).fontSize) || 8;
+    const min = el.classList.contains("name-bar") ? 5.2 : 4.8;
+    el.style.fontSize = base + "px";
+    let size = base;
+    while (el.scrollWidth > el.clientWidth + 1 && size > min) {
+      size -= 0.2;
+      el.style.fontSize = size + "px";
+    }
+  });
+
+  // Teacher card uses a vertical flex layout so elements flow naturally.
+  // Text is measured and scaled only when the available content area requires it.
+  document.querySelectorAll(".teacher-card").forEach(card => {
+    const name = card.querySelector(".teacher-name");
+    const details = card.querySelector(".teacher-details");
+    const email = card.querySelector(".teacher-email");
+    if (!name || !details) return;
+
+    // Keep long teacher names wrapped, never clipped into the designation.
+    let nameSize = 9.4 * 96 / 72;
+    name.style.fontSize = nameSize + "px";
+    const nameMin = 7.4 * 96 / 72;
+    while (name.scrollHeight > name.clientHeight + 1 && nameSize > nameMin) {
+      nameSize -= 0.25;
+      name.style.fontSize = nameSize + "px";
+    }
+
+    // Email is the only value held to one line; reduce its font independently.
+    if (email) {
+      email.style.whiteSpace = "nowrap";
+      email.style.overflowWrap = "normal";
+      email.style.wordBreak = "normal";
+      let emailSize = 6.6 * 96 / 72;
+      const emailMin = 5.2 * 96 / 72;
+      email.style.fontSize = emailSize + "px";
+      while (email.scrollWidth > email.clientWidth + 1 && emailSize > emailMin) {
+        emailSize -= 0.15;
+        email.style.fontSize = emailSize + "px";
+      }
+    }
+
+    // All values except email wrap naturally. Fit the complete detail block
+    // into its available space, including long multi-line addresses.
+    const photo = card.querySelector(".teacher-photo-wrap");
+    const content = card.querySelector(".teacher-content");
+    const rows = Array.from(details.querySelectorAll(".teacher-detail"));
+    let detailSize = 6.9 * 96 / 72;
+    const minDetailSize = 4.8 * 96 / 72;
+    let gap = 0.55;
+
+    const applyDetailSize = () => {
+      details.style.fontSize = detailSize + "px";
+      details.style.gap = gap + "mm";
+      rows.forEach(row => {
+        row.style.fontSize = detailSize + "px";
+        const value = row.querySelector("span");
+        const label = row.querySelector("b");
+        if (value && !value.classList.contains("teacher-email")) {
+          value.style.fontSize = detailSize + "px";
+          value.style.lineHeight = "1.06";
+        }
+        if (label) {
+          label.style.fontSize = Math.max(5.3 * 96 / 72, detailSize * .91) + "px";
+          label.style.lineHeight = "1.06";
+        }
+      });
+    };
+
+    applyDetailSize();
+    // First reduce detail text and row gaps in small increments.
+    while (details.scrollHeight > details.clientHeight + 1 && detailSize > minDetailSize) {
+      detailSize -= 0.2;
+      applyDetailSize();
+    }
+    while (details.scrollHeight > details.clientHeight + 1 && gap > 0.05) {
+      gap -= 0.1;
+      applyDetailSize();
+    }
+
+    // If an unusually long address still needs room, reclaim a little more
+    // space from the portrait before reducing text below a readable size.
+    if (details.scrollHeight > details.clientHeight + 1 && photo && content) {
+      let photoHeight = 19;
+      while (details.scrollHeight > details.clientHeight + 1 && photoHeight > 12) {
+        photoHeight -= 1;
+        photo.style.flexBasis = photoHeight + "mm";
+        photo.style.height = photoHeight + "mm";
+        applyDetailSize();
+      }
+    }
+
+    // Last-resort compacting keeps every line inside the card rather than
+    // clipping the address at the bottom.
+    while (details.scrollHeight > details.clientHeight + 1 && detailSize > 4.2 * 96 / 72) {
+      detailSize -= 0.1;
+      applyDetailSize();
+    }
+  });
+}
+
+
+let driveImageCache = new Map();
+function getDriveFileId(url) {
+  const value = String(url || "");
+  if (!value.includes("drive.google.com")) return "";
+  const match = value.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || value.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  return match ? match[1] : "";
+}
+function getImageProxyUrl() {
+  return document.getElementById("imageProxyUrl").value.trim();
+}
+function fetchDriveImageDataUrl(fileId) {
+  if (driveImageCache.has(fileId)) return driveImageCache.get(fileId);
+  const proxy = getImageProxyUrl();
+  if (!proxy) return Promise.reject(new Error("Paste the deployed Apps Script image service URL first."));
+  const promise = new Promise((resolve, reject) => {
+    const callback = "__driveImageCallback_" + Date.now() + "_" + Math.floor(Math.random() * 1000000);
+    const script = document.createElement("script");
+    const url = new URL(proxy);
+    url.searchParams.set("fileId", fileId);
+    url.searchParams.set("callback", callback);
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error("Image service timed out. Check the deployed Web App URL and permissions."));
+    }, 30000);
+    function cleanup() {
+      clearTimeout(timeout);
+      script.remove();
+      try { delete window[callback]; } catch (_) { window[callback] = undefined; }
+    }
+    window[callback] = result => {
+      cleanup();
+      if (result && result.ok && result.dataUrl) resolve(result.dataUrl);
+      else reject(new Error((result && result.error) || "Could not retrieve a Drive image."));
+    };
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Could not contact the Apps Script image service."));
+    };
+    script.src = url.toString();
+    document.head.appendChild(script);
+  });
+  driveImageCache.set(fileId, promise);
+  promise.catch(() => driveImageCache.delete(fileId));
+  return promise;
+}
+async function hydrateDriveImages(showProgress=false) {
+  const images = Array.from(document.querySelectorAll("#cards .id-card img"));
+  const driveImages = images.map(img => ({img, id:getDriveFileId(img.dataset.originalSrc || img.src)}))
+    .filter(item => item.id && !item.img.dataset.embedded);
+  let completed = 0;
+  const batchSize = 6;
+  for (let start = 0; start < driveImages.length; start += batchSize) {
+    const batch = driveImages.slice(start, start + batchSize);
+    await Promise.all(batch.map(async item => {
+      const dataUrl = await fetchDriveImageDataUrl(item.id);
+      item.img.src = dataUrl;
+      item.img.dataset.embedded = "1";
+      completed++;
+    }));
+    if (showProgress) showStatus(`Preparing card images: ${completed} of ${driveImages.length}`);
+  }
+  return {total:driveImages.length, completed};
+}
+
+function renderCards() {
+  const cl = document.getElementById("classFilter").value;
+  const filtered = allStudents.filter(s => currentSheetType === "teacher" || !cl || s.className===cl);
+  document.getElementById("cards").innerHTML = filtered.length ? filtered.map(cardHTML).join("") : '<div class="empty">No students match the selected filters.</div>';
+  fitCardText();
+  if (getImageProxyUrl()) {
+    hydrateDriveImages(false).then(() => {
+      if (allStudents.length) showStatus(`${filtered.length} of ${allStudents.length} ${currentSheetType} record(s) shown. Photos are ready.`);
+    }).catch(err => showStatus(err.message, true));
+  } else if (allStudents.length) {
+    showStatus(`${filtered.length} of ${allStudents.length} ${currentSheetType} record(s) shown. Set the image service URL to embed Drive photos.`);
+  }
+}
+function clearCards() {
+  allStudents = [];
+  document.getElementById("cards").innerHTML = '<div class="empty">No student records loaded.</div>';
+  document.getElementById("classFilter").innerHTML = '<option value="">All classes</option>';
+  document.getElementById("sectionFilter").innerHTML = '<option value="">All sections</option>';
+  showStatus("Cleared.");
+}
+
+function safeFolderName(value) {
+  const cleaned = String(value || "Unassigned").trim()
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/[. ]+$/g, "");
+  return cleaned || "Unassigned";
+}
+function safeFileName(value) {
+  const cleaned = String(value || "").trim()
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "_")
+    .replace(/[. ]+$/g, "");
+  return cleaned || "Unknown_Admission";
+}
+function canvasToJpegBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not create JPEG image.")), "image/jpeg", 0.96);
+  });
+}
+async function saveCardsAsJpeg() {
+  const button = document.getElementById("saveJpegBtn");
+  const cards = Array.from(document.querySelectorAll("#cards .id-card"));
+  if (!cards.length) {
+    showStatus("Load student or teacher records first, then save the cards.", true);
+    return;
+  }
+  if (!("showDirectoryPicker" in window)) {
+    showStatus("Folder saving needs Chrome or Edge. Open this page in Chrome/Edge using HTTPS or localhost.", true);
+    return;
+  }
+  if (typeof html2canvas !== "function") {
+    showStatus("The JPEG rendering library did not load. Check your internet connection and reload the page.", true);
+    return;
+  }
+  if (!getImageProxyUrl()) {
+    showStatus("First paste the deployed Apps Script image service URL in the Drive image service URL field. See the supplied .gs file.", true);
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    showStatus("In the folder window, select Downloads from the left sidebar, then click Select Folder. Existing folders will be reused.");
+    // User selects Downloads once; the browser requires this permission before writing files.
+    // Do not force a browser-known "Downloads" start location.
+    // In some Chrome builds, especially when this HTML is opened as file://,
+    // that virtual location can resolve to file:/// and trigger a system-files error.
+    // Let the user navigate to and select the real Downloads folder manually.
+    const downloadsDir = await window.showDirectoryPicker({
+      mode: "readwrite"
+    });
+
+    const rootDir = await downloadsDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
+    showStatus("Embedding school logo, photos and principal signature...");
+    await hydrateDriveImages(true);
+    let saved = 0;
+    let skipped = 0;
+
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const isTeacherCard = card.classList.contains("teacher-card");
+      const recordName = card.dataset.cardKey || card.dataset.admission || "";
+      const className = safeFolderName(isTeacherCard ? "Teachers" : (card.dataset.class || "Unassigned"));
+      if (!recordName.trim()) {
+        skipped++;
+        continue;
+      }
+
+      showStatus(`Creating JPEG ${i + 1} of ${cards.length}: ${isTeacherCard ? "Teacher" : "Admission No."} ${recordName}`);
+
+      // Wait for card images (school logo, student photo and principal signature) before capture.
+      const images = Array.from(card.querySelectorAll("img"));
+      await Promise.all(images.map(async img => {
+        if (!img.complete) {
+          await new Promise(resolve => {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
+        }
+        if (img.complete && img.naturalWidth > 0 && typeof img.decode === "function") {
+          try { await img.decode(); } catch (_) {}
+        }
+      }));
+
+      const missingImages = images.filter(img => !img.complete || img.naturalWidth === 0);
+      if (missingImages.length) {
+        console.warn("Some card images did not load and may be missing from this JPEG:", missingImages.map(img => img.alt));
+      }
+
+      const canvas = await html2canvas(card, {
+        scale: 4,
+        backgroundColor: "#ffffff",
+        useCORS: false,
+        allowTaint: false,
+        imageTimeout: 30000,
+        logging: false,
+        onclone: clonedDocument => {
+          // html2canvas does not reliably paint CSS writing-mode for Latin text.
+          // Recreate the two vertical labels using rotated horizontal text in the
+          // temporary export clone only; the live HTML preview remains unchanged.
+          const clonedCard = Array.from(clonedDocument.querySelectorAll(".id-card")).find(el =>
+            (el.dataset.cardKey || el.dataset.admission || "") === recordName
+          );
+          if (!clonedCard) return;
+
+          // JPEG export only: keep the larger signature naturally positioned
+          // directly above PRINCIPAL, with a small visual gap.
+          if (clonedCard.classList.contains("teacher-card")) {
+            const signArea = clonedCard.querySelector(".teacher-sign-area");
+            const teacherSignature = clonedCard.querySelector(".teacher-signature");
+            const principalLabel = clonedCard.querySelector(".teacher-principal");
+            if (signArea && teacherSignature && principalLabel) {
+              signArea.style.flex = "0 0 11.2mm";
+              signArea.style.minHeight = "11.2mm";
+              signArea.style.gap = "0.4mm";
+              signArea.style.justifyContent = "flex-end";
+              teacherSignature.style.position = "relative";
+              teacherSignature.style.right = "auto";
+              teacherSignature.style.bottom = "auto";
+              teacherSignature.style.width = "21mm";
+              teacherSignature.style.height = "8.5mm";
+              teacherSignature.style.flex = "0 0 8.5mm";
+              teacherSignature.style.margin = "0";
+              teacherSignature.style.objectFit = "contain";
+              teacherSignature.style.objectPosition = "center bottom";
+              principalLabel.style.position = "relative";
+              principalLabel.style.right = "auto";
+              principalLabel.style.bottom = "auto";
+              principalLabel.style.margin = "0";
+            }
+          }
+
+          const vertical = clonedCard.querySelector(".vertical");
+          if (vertical) {
+            // One clean vertical pill. Rotate a horizontal text line around its
+            // center; this avoids html2canvas writing-mode glitches and doubled
+            // borders/backgrounds.
+            vertical.style.cssText = [
+              "position:absolute", "right:1mm", "top:49mm",
+              "width:4.3mm", "height:25mm", "box-sizing:border-box",
+              "display:flex", "align-items:center", "justify-content:center",
+              "background:#fff8d5", "border:0.25mm solid #eadb91",
+              "border-radius:.8mm", "padding:0", "overflow:hidden"
+            ].join(";");
+            const label = vertical.querySelector("span") || vertical;
+            label.style.cssText = [
+              "position:absolute", "display:block",
+              "width:25mm", "height:3.5mm", "left:-10.35mm", "top:10.75mm",
+              "box-sizing:border-box", "margin:0", "padding:0",
+              "white-space:nowrap", "writing-mode:horizontal-tb",
+              "transform:rotate(90deg)", "transform-origin:center center",
+              "text-align:center", "font-family:Arial,Helvetica,sans-serif",
+              "font-size:4.3pt", "line-height:3.5mm", "letter-spacing:.08px",
+              "font-weight:800", "color:#23477f", "background:transparent",
+              "border:0"
+            ].join(";");
+          }
+
+          const validity = clonedCard.querySelector(".validity");
+          if (validity) {
+            // A 21 mm horizontal line rotated around its center into the
+            // narrow left-side session rail. No writing-mode is used.
+            validity.style.cssText = [
+              "position:absolute", "left:-7.7mm", "top:58.3mm",
+              "width:21mm", "height:4mm", "box-sizing:border-box",
+              "display:block", "margin:0", "padding:0",
+              "white-space:nowrap", "writing-mode:horizontal-tb",
+              "transform:rotate(-90deg)", "transform-origin:center center",
+              "text-align:center", "font-family:Arial,Helvetica,sans-serif",
+              "font-size:5.2pt", "line-height:4mm", "letter-spacing:.35px",
+              "word-spacing:.6px", "font-weight:800", "color:#23477f",
+              "background:transparent", "border:0", "overflow:visible"
+            ].join(";");
+          }
+
+        }
+      });
+      const blob = await canvasToJpegBlob(canvas);
+      const classDir = await rootDir.getDirectoryHandle(className, { create: true });
+      const fileName = safeFileName(recordName) + ".jpg";
+
+      // create:true reuses an existing filename; createWritable replaces its previous contents.
+      const fileHandle = await classDir.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      saved++;
+    }
+
+    showStatus(`Finished: ${saved} JPEG card(s) saved with embedded images. Existing admission-number files were replaced.${skipped ? ` ${skipped} record(s) skipped because Admission No. was blank.` : ""}`);
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      showStatus("Folder selection cancelled. No files were saved.");
+    } else {
+      console.error(error);
+      showStatus(`Could not save JPEG cards: ${error.message || error}`, true);
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+</script>
+</body>
+</html>
+
+<style>
+.vertical span {
+  display: inline-block;
+  background: #fff8cc;
+  border: .18mm solid #f0df83;
+  border-radius: .8mm;
+  padding: .65mm .38mm;
+  line-height: 1;
+  box-decoration-break: clone;
+}
+</style>
+
+<style>
+.detail-colon {
+  position: absolute;
+  right: .25mm;
+  top: 0;
+  font-weight: 600;
+}
+</style>
