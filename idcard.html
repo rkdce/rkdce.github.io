@@ -179,7 +179,8 @@
     </label>
     <button id="loadBtn" onclick="loadSheet()">Load students</button>
     <button onclick="window.print()">Print ID cards</button>
-    <button id="saveJpegBtn" class="secondary" onclick="saveCardsAsJpeg()">Save cards as JPEG</button>
+    <button id="saveJpegBtn" class="secondary" onclick="saveCardsAsJpeg(false)">Save all cards as JPEG</button>
+    <button id="saveSelectedBtn" class="secondary" onclick="saveCardsAsJpeg(true)">Download selected cards</button>
     <button class="secondary" onclick="clearCards()">Clear</button>
   </div>
   <div id="status">Paste the Google Sheet ID and click “Load students”.</div>
@@ -449,7 +450,7 @@ function cardHTML(s) {
   if (s.recordType === "teacher") {
     const detail = (label,value,extraClass="") => `<div class="teacher-detail"><b>${label} :</b><span class="${extraClass}">${escapeHtml(value || "—")}</span></div>`;
     const key = s.name || "Teacher";
-    return `<article class="id-card teacher-card" data-admission="" data-card-key="${escapeHtml(key)}" data-class="Teachers">
+    return `<article class="id-card teacher-card" data-admission="" data-card-key="${escapeHtml(key)}" data-class="Teachers"><label class="card-select-control"><input type="checkbox" class="card-select-checkbox" aria-label="Select ${escapeHtml(key)}"><span>Select</span></label>
       <header class="teacher-head">${logo}<div class="teacher-school">${escapeHtml(SCHOOL.name)}</div>
         <div class="teacher-sub">${escapeHtml(SCHOOL.affiliation)}<br>${escapeHtml(SCHOOL.address1)} ${escapeHtml(SCHOOL.address2)}</div>
       </header>
@@ -477,7 +478,7 @@ function cardHTML(s) {
   }
 
   const detail = (label,value) => `<div class="detail"><span class="detail-label">${label}<span class="detail-colon">:</span></span><span class="detail-value">${escapeHtml(value || "—")}</span></div>`;
-  return `<article class="id-card" data-admission="${escapeHtml(s.admission || "")}" data-card-key="${escapeHtml(s.admission || s.name || "")}" data-class="${escapeHtml(s.className || "Unassigned")}">
+  return `<article class="id-card" data-admission="${escapeHtml(s.admission || "")}" data-card-key="${escapeHtml(s.admission || s.name || "")}" data-class="${escapeHtml(s.className || "Unassigned")}"><label class="card-select-control"><input type="checkbox" class="card-select-checkbox" aria-label="Select ${escapeHtml(s.name || s.admission || "card")}"><span>Select</span></label>
     <header class="school-head">${logo}<div class="school-name">${escapeHtml(SCHOOL.name)}</div>
       <div class="school-sub">${escapeHtml(SCHOOL.affiliation)}<br>${escapeHtml(SCHOOL.address1)}<br>${escapeHtml(SCHOOL.address2)}</div>
     </header>
@@ -718,11 +719,16 @@ function downloadJpegBlob(blob, fileName) {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
 }
 
-async function saveCardsAsJpeg() {
-  const button = document.getElementById("saveJpegBtn");
-  const cards = Array.from(document.querySelectorAll("#cards .id-card"));
+async function saveCardsAsJpeg(selectedOnly = false) {
+  const button = document.getElementById(selectedOnly ? "saveSelectedBtn" : "saveJpegBtn");
+  const allCards = Array.from(document.querySelectorAll("#cards .id-card"));
+  const cards = selectedOnly
+    ? allCards.filter(card => card.querySelector(".card-select-checkbox")?.checked)
+    : allCards;
   if (!cards.length) {
-    showStatus("Load student or teacher records first, then save the cards.", true);
+    showStatus(selectedOnly
+      ? "Select at least one ID card using its checkbox, then tap Download selected cards."
+      : "Load student or teacher records first, then save the cards.", true);
     return;
   }
   if (typeof html2canvas !== "function") {
@@ -735,7 +741,10 @@ async function saveCardsAsJpeg() {
     return;
   }
 
-  button.disabled = true;
+  const allButton = document.getElementById("saveJpegBtn");
+  const selectedButton = document.getElementById("saveSelectedBtn");
+  allButton.disabled = true;
+  selectedButton.disabled = true;
   try {
     let rootDir = null;
     let folderWriteFailed = false;
@@ -791,6 +800,9 @@ async function saveCardsAsJpeg() {
 
       const canvas = await html2canvas(card, {
         scale: 2.5,
+        onclone: clonedDocument => {
+          clonedDocument.querySelectorAll(".card-select-control").forEach(el => el.remove());
+        },
         backgroundColor: "#ffffff",
         useCORS: false,
         allowTaint: false,
@@ -925,11 +937,27 @@ async function saveCardsAsJpeg() {
       showStatus(`Could not save JPEG cards: ${error.message || error}`, true);
     }
   } finally {
-    button.disabled = false;
+    allButton.disabled = false;
+    selectedButton.disabled = false;
   }
 }
 
 </script>
+
+<style>
+/* Screen-only card selection controls; never appear on printed cards or JPEGs. */
+#cards .id-card { position:relative; }
+.card-select-control {
+  position:absolute; z-index:20; top:2px; left:2px;
+  display:flex; align-items:center; gap:3px;
+  padding:2px 4px; border-radius:4px;
+  background:rgba(255,255,255,.94); color:#173b55;
+  border:1px solid #9aaab5; font:600 10px Arial,sans-serif;
+}
+.card-select-control input { width:15px; height:15px; margin:0; }
+@media print { .card-select-control { display:none !important; } }
+</style>
+
 </body>
 </html>
 
