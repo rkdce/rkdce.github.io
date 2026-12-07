@@ -626,7 +626,7 @@ function fetchDriveImageDataUrl(fileId) {
     const timeout = setTimeout(() => {
       cleanup();
       reject(new Error("Image service timed out. Check the deployed Web App URL and permissions."));
-    }, 30000);
+    }, 90000);
     function cleanup() {
       clearTimeout(timeout);
       script.remove();
@@ -653,7 +653,7 @@ async function hydrateDriveImages(showProgress=false) {
   const driveImages = images.map(img => ({img, id:getDriveFileId(img.dataset.originalSrc || img.src)}))
     .filter(item => item.id && !item.img.dataset.embedded);
   let completed = 0;
-  const batchSize = 6;
+  const batchSize = 2;
   for (let start = 0; start < driveImages.length; start += batchSize) {
     const batch = driveImages.slice(start, start + batchSize);
     await Promise.all(batch.map(async item => {
@@ -677,7 +677,7 @@ function renderCards() {
       if (allStudents.length) showStatus(`${filtered.length} of ${allStudents.length} ${currentSheetType} record(s) shown. Photos are ready.`);
     }).catch(err => showStatus(err.message, true));
   } else if (allStudents.length) {
-    showStatus(`${filtered.length} of ${allStudents.length} ${currentSheetType} record(s) shown. Set the image service URL to embed Drive photos.`);
+    showStatus(`${filtered.length} of ${allStudents.length} ${currentSheetType} record(s) shown. The configured image service is preparing Drive photos.`);
   }
 }
 function clearCards() {
