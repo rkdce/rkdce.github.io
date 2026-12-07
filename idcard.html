@@ -805,15 +805,15 @@ async function saveCardsAsJpeg(selectedOnly = false) {
 
       const canvas = await html2canvas(card, {
         scale: 2.5,
-        onclone: clonedDocument => {
-          clonedDocument.querySelectorAll(".card-select-control").forEach(el => el.remove());
-        },
         backgroundColor: "#ffffff",
         useCORS: false,
         allowTaint: false,
         imageTimeout: 30000,
         logging: false,
         onclone: clonedDocument => {
+          // Remove all screen-only selection controls from the JPEG clone.
+          clonedDocument.querySelectorAll(".card-select-control").forEach(el => el.remove());
+
           // html2canvas does not reliably paint CSS writing-mode for Latin text.
           // Recreate the two vertical labels using rotated horizontal text in the
           // temporary export clone only; the live HTML preview remains unchanged.
@@ -953,14 +953,29 @@ async function saveCardsAsJpeg(selectedOnly = false) {
 /* Screen-only card selection controls; never appear on printed cards or JPEGs. */
 #cards .id-card { position:relative; }
 .card-select-control {
-  position:absolute; z-index:20; top:2px; left:2px;
-  display:flex; align-items:center; gap:3px;
-  max-width:70px; box-sizing:border-box;
-  padding:2px 4px; border-radius:4px;
-  background:rgba(255,255,255,.94); color:#173b55;
-  border:1px solid #9aaab5; font:600 10px Arial,sans-serif;
+  position:absolute; z-index:20; top:6px; right:6px; left:auto;
+  display:flex; align-items:center; justify-content:center;
+  width:27px; height:27px; box-sizing:border-box;
+  padding:0; border-radius:50%;
+  background:rgba(255,255,255,.96); color:#173b55;
+  border:1.5px solid #1c8b83;
+  box-shadow:0 1px 4px rgba(0,0,0,.22);
+  cursor:pointer;
 }
-.card-select-control input { width:15px; height:15px; margin:0; }
+.card-select-control span { display:none; }
+.card-select-control input {
+  appearance:auto; -webkit-appearance:checkbox;
+  width:19px; height:19px; margin:0;
+  accent-color:#087f73; cursor:pointer;
+}
+.card-select-control:has(input:checked) {
+  background:#e1f4ef; border-color:#087f73;
+  box-shadow:0 0 0 2px rgba(8,127,115,.16);
+}
+@media (max-width:600px) {
+  .card-select-control { top:5px; right:5px; width:29px; height:29px; }
+  .card-select-control input { width:20px; height:20px; }
+}
 @media print { .card-select-control { display:none !important; } }
 </style>
 
