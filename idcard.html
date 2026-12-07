@@ -649,8 +649,11 @@ function fetchDriveImageDataUrl(fileId) {
   promise.catch(() => driveImageCache.delete(fileId));
   return promise;
 }
-async function hydrateDriveImages(showProgress=false) {
-  const images = Array.from(document.querySelectorAll("#cards .id-card img"));
+async function hydrateDriveImages(showProgress=false, targetCards=null) {
+  // When exporting selected cards, fetch images only for those cards.
+  // The default remains all visible cards for normal preview preparation.
+  const sourceCards = targetCards || Array.from(document.querySelectorAll("#cards .id-card"));
+  const images = sourceCards.flatMap(card => Array.from(card.querySelectorAll("img")));
   const driveImages = images.map(img => ({img, id:getDriveFileId(img.dataset.originalSrc || img.src)}))
     .filter(item => item.id && !item.img.dataset.embedded);
   let completed = 0;
@@ -762,8 +765,10 @@ async function saveCardsAsJpeg(selectedOnly = false) {
     } else {
       showStatus("Preparing JPEG downloads...");
     }
-    showStatus("Embedding school logo, photos and principal signature...");
-    await hydrateDriveImages(true);
+    showStatus(selectedOnly
+      ? `Preparing images for ${cards.length} selected card(s)...`
+      : "Embedding school logo, photos and principal signature...");
+    await hydrateDriveImages(true, cards);
     let saved = 0;
     let skipped = 0;
 
@@ -950,6 +955,7 @@ async function saveCardsAsJpeg(selectedOnly = false) {
 .card-select-control {
   position:absolute; z-index:20; top:2px; left:2px;
   display:flex; align-items:center; gap:3px;
+  max-width:70px; box-sizing:border-box;
   padding:2px 4px; border-radius:4px;
   background:rgba(255,255,255,.94); color:#173b55;
   border:1px solid #9aaab5; font:600 10px Arial,sans-serif;
