@@ -699,6 +699,19 @@ function canvasToJpegBlob(canvas) {
     canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not create JPEG image.")), "image/jpeg", 0.96);
   });
 }
+function downloadJpegBlob(blob, fileName) {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = fileName;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Keep the object URL alive briefly so mobile browsers can begin the download.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+}
+
 async function saveCardsAsJpeg() {
   const button = document.getElementById("saveJpegBtn");
   const cards = Array.from(document.querySelectorAll("#cards .id-card"));
@@ -706,32 +719,26 @@ async function saveCardsAsJpeg() {
     showStatus("Load student or teacher records first, then save the cards.", true);
     return;
   }
-  if (!("showDirectoryPicker" in window)) {
-    showStatus("Folder saving needs Chrome or Edge. Open this page in Chrome/Edge using HTTPS or localhost.", true);
-    return;
-  }
   if (typeof html2canvas !== "function") {
     showStatus("The JPEG rendering library did not load. Check your internet connection and reload the page.", true);
     return;
   }
   if (!getImageProxyUrl()) {
-    showStatus("First paste the deployed Apps Script image service URL in the Drive image service URL field. See the supplied .gs file.", true);
+    showStatus("The image service URL is not configured. Please contact the administrator.", true);
     return;
   }
 
   button.disabled = true;
   try {
-    showStatus("In the folder window, select Downloads from the left sidebar, then click Select Folder. Existing folders will be reused.");
-    // User selects Downloads once; the browser requires this permission before writing files.
-    // Do not force a browser-known "Downloads" start location.
-    // In some Chrome builds, especially when this HTML is opened as file://,
-    // that virtual location can resolve to file:/// and trigger a system-files error.
-    // Let the user navigate to and select the real Downloads folder manually.
-    const downloadsDir = await window.showDirectoryPicker({
-      mode: "readwrite"
-    });
-
-    const rootDir = await downloadsDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
+    const isMobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    let rootDir = null;
+    if (!isMobileBrowser && "showDirectoryPicker" in window) {
+      showStatus("Select your Downloads folder in the folder window. Existing card files will be replaced.");
+      const downloadsDir = await window.showDirectoryPicker({ mode: "readwrite" });
+      rootDir = await downloadsDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
+    } else {
+      showStatus("Preparing JPEG cards for download...");
+    }
     showStatus("Embedding school logo, photos and principal signature...");
     await hydrateDriveImages(true);
     let saved = 0;
@@ -857,18 +864,26 @@ async function saveCardsAsJpeg() {
         }
       });
       const blob = await canvasToJpegBlob(canvas);
-      const classDir = await rootDir.getDirectoryHandle(className, { create: true });
       const fileName = safeFileName(recordName) + ".jpg";
 
-      // create:true reuses an existing filename; createWritable replaces its previous contents.
-      const fileHandle = await classDir.getFileHandle(fileName, { create: true });
-      const writable = await fileHandle.createWritable();
-      await writable.write(blob);
-      await writable.close();
+      if (rootDir) {
+        const classDir = await rootDir.getDirectoryHandle(className, { create: true });
+        // create:true reuses an existing filename; createWritable replaces its previous contents.
+        const fileHandle = await classDir.getFileHandle(fileName, { create: true });
+        const writable = await fileHandle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+      } else {
+        // Mobile browsers use standard downloads instead of the unsupported folder-writing flow.
+        downloadJpegBlob(blob, fileName);
+        await new Promise(resolve => setTimeout(resolve, 350));
+      }
       saved++;
     }
 
-    showStatus(`Finished: ${saved} JPEG card(s) saved with embedded images. Existing admission-number files were replaced.${skipped ? ` ${skipped} record(s) skipped because Admission No. was blank.` : ""}`);
+    showStatus(rootDir
+      ? `Finished: ${saved} JPEG card(s) saved in Student ID Card 2026-27.${skipped ? ` ${skipped} record(s) skipped because Admission No. was blank.` : ""}`
+      : `Prepared ${saved} JPEG card(s). Your browser should show the downloads; allow multiple downloads if prompted.${skipped ? ` ${skipped} record(s) skipped because Admission No. was blank.` : ""}`);
   } catch (error) {
     if (error && error.name === "AbortError") {
       showStatus("Folder selection cancelled. No files were saved.");
