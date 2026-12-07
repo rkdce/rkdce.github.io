@@ -311,7 +311,13 @@ function loadSheet() {
     const cellText = (row, index) => {
       const c = row && row.c ? row.c[index] : null;
       if (!c) return "";
-      return String(c.f != null ? c.f : (c.v == null ? "" : c.v)).trim();
+      // Prefer the underlying value (especially for Drive URL / HYPERLINK cells),
+      // then fall back to the formatted display value.
+      const candidates = [c.v, c.f, c.p && c.p.link, c.p && c.p.href];
+      for (const candidate of candidates) {
+        if (candidate != null && String(candidate).trim()) return String(candidate).trim();
+      }
+      return "";
     };
 
     currentSheetType = sheetName.toLowerCase();
@@ -786,9 +792,9 @@ async function saveCardsAsJpeg() {
           // html2canvas does not reliably paint CSS writing-mode for Latin text.
           // Recreate the two vertical labels using rotated horizontal text in the
           // temporary export clone only; the live HTML preview remains unchanged.
-          const clonedCard = Array.from(clonedDocument.querySelectorAll(".id-card")).find(el =>
-            (el.dataset.cardKey || el.dataset.admission || "") === recordName
-          );
+          // Use the current card's position, not its name/admission value:
+          // duplicate teacher names can appear more than once in the sheet.
+          const clonedCard = clonedDocument.querySelectorAll(".id-card")[i];
           if (!clonedCard) return;
 
           // JPEG export only: keep the larger signature naturally positioned
@@ -798,16 +804,16 @@ async function saveCardsAsJpeg() {
             const teacherSignature = clonedCard.querySelector(".teacher-signature");
             const principalLabel = clonedCard.querySelector(".teacher-principal");
             if (signArea && teacherSignature && principalLabel) {
-              signArea.style.flex = "0 0 11.2mm";
-              signArea.style.minHeight = "11.2mm";
-              signArea.style.gap = "0.4mm";
+              signArea.style.flex = "0 0 8mm";
+              signArea.style.minHeight = "8mm";
+              signArea.style.gap = "0.35mm";
               signArea.style.justifyContent = "flex-end";
               teacherSignature.style.position = "relative";
               teacherSignature.style.right = "auto";
               teacherSignature.style.bottom = "auto";
-              teacherSignature.style.width = "21mm";
-              teacherSignature.style.height = "8.5mm";
-              teacherSignature.style.flex = "0 0 8.5mm";
+              teacherSignature.style.width = "19mm";
+              teacherSignature.style.height = "5.5mm";
+              teacherSignature.style.flex = "0 0 5.5mm";
               teacherSignature.style.margin = "0";
               teacherSignature.style.objectFit = "contain";
               teacherSignature.style.objectPosition = "center bottom";
@@ -864,7 +870,14 @@ async function saveCardsAsJpeg() {
         }
       });
       const blob = await canvasToJpegBlob(canvas);
-      const fileName = safeFileName(recordName) + ".jpg";
+      const sameNameCards = cards.filter((item, index) =>
+        index !== i && (item.dataset.cardKey || item.dataset.admission || "") === recordName
+      ).length;
+      const priorSameName = cards.slice(0, i).filter(item =>
+        (item.dataset.cardKey || item.dataset.admission || "") === recordName
+      ).length;
+      const duplicateSuffix = sameNameCards ? `_${priorSameName + 1}` : "";
+      const fileName = safeFileName(recordName) + duplicateSuffix + ".jpg";
 
       if (rootDir) {
         const classDir = await rootDir.getDirectoryHandle(className, { create: true });
