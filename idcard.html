@@ -136,11 +136,11 @@
   .teacher-card .teacher-sign-area {
     position:relative; flex:0 0 7.8mm; min-height:7.8mm;
     display:flex; flex-direction:column; align-items:flex-end;
-    justify-content:flex-end; margin-top:auto; padding:0 .5mm 0 0;
+    justify-content:flex-end; margin-top:auto; margin-bottom:.35mm; padding:0 .5mm 0 0;
   }
   .teacher-card .teacher-signature {
     position:relative; right:auto; bottom:auto;
-    display:block; width:21mm; height:5.5mm; object-fit:contain;
+    display:block; width:17mm; height:5.5mm; object-fit:contain;
     margin:0; flex:0 0 6mm;
   }
   .teacher-card .teacher-principal {
@@ -808,10 +808,11 @@ async function saveCardsAsJpeg() {
               signArea.style.minHeight = "8mm";
               signArea.style.gap = "0.35mm";
               signArea.style.justifyContent = "flex-end";
+              signArea.style.marginBottom = "0.35mm";
               teacherSignature.style.position = "relative";
               teacherSignature.style.right = "auto";
               teacherSignature.style.bottom = "auto";
-              teacherSignature.style.width = "19mm";
+              teacherSignature.style.width = "17mm";
               teacherSignature.style.height = "5.5mm";
               teacherSignature.style.flex = "0 0 5.5mm";
               teacherSignature.style.margin = "0";
