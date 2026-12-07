@@ -183,7 +183,7 @@
     <button class="secondary" onclick="clearCards()">Clear</button>
   </div>
   <div id="status">Paste the Google Sheet ID and click “Load students”.</div>
-  <div class="hint">For reliable photo display and JPEG export, deploy the supplied Apps Script image service and paste its Web App URL above. The service only returns images listed in column B of this student sheet, plus the school logo and principal signature.</div>
+  <div class="hint">Photos are loaded from the configured school image service.</div>
 </section>
 
 <main id="cards"><div class="empty">No student records loaded.</div></main>
@@ -738,12 +738,20 @@ async function saveCardsAsJpeg() {
   button.disabled = true;
   try {
     let rootDir = null;
-    if ("showDirectoryPicker" in window) {
-      showStatus("Choose the destination folder. A folder named Student ID Card 2026-27 will be created inside it.");
-      const selectedDir = await window.showDirectoryPicker({ mode: "readwrite" });
-      rootDir = await selectedDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
+    let folderWriteFailed = false;
+    if ("showDirectoryPicker" in window && !isMobileBrowser) {
+      try {
+        showStatus("Choose a destination folder. Student ID Card 2026-27 will be created inside it.");
+        const selectedDir = await window.showDirectoryPicker({ mode: "readwrite" });
+        rootDir = await selectedDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
+      } catch (folderError) {
+        if (folderError && folderError.name === "AbortError") throw folderError;
+        console.warn("Folder access unavailable; switching to browser downloads.", folderError);
+        folderWriteFailed = true;
+        rootDir = null;
+      }
     } else {
-      showStatus("This browser cannot create folders directly. JPEG files will be downloaded individually to your Downloads folder.");
+      showStatus("Preparing JPEG downloads...");
     }
     showStatus("Embedding school logo, photos and principal signature...");
     await hydrateDriveImages(true);
@@ -880,25 +888,35 @@ async function saveCardsAsJpeg() {
       const duplicateSuffix = sameNameCards ? `_${priorSameName + 1}` : "";
       const fileName = safeFileName(recordName) + duplicateSuffix + ".jpg";
 
+      let writtenToFolder = false;
       if (rootDir) {
-        const classDir = await rootDir.getDirectoryHandle(className, { create: true });
-        // create:true reuses an existing filename; createWritable replaces its previous contents.
-        const fileHandle = await classDir.getFileHandle(fileName, { create: true });
-        const writable = await fileHandle.createWritable();
-        await writable.write(blob);
-        await writable.close();
-      } else {
-        // Browsers without folder access can only download individual files.
-        const mobileName = `${className}_${fileName}`;
-        downloadJpegBlob(blob, mobileName);
-        await new Promise(resolve => setTimeout(resolve, 180));
+        try {
+          const classDir = await rootDir.getDirectoryHandle(className, { create: true });
+          // Reuse an existing file and replace its contents instead of creating duplicates.
+          const fileHandle = await classDir.getFileHandle(fileName, { create: true });
+          const writable = await fileHandle.createWritable({ keepExistingData: false });
+          await writable.write(blob);
+          await writable.close();
+          writtenToFolder = true;
+        } catch (folderError) {
+          console.warn("Could not write to selected folder; using normal download for this card.", folderError);
+          folderWriteFailed = true;
+          rootDir = null;
+        }
+      }
+      if (!writtenToFolder) {
+        // Android/mobile browsers use normal downloads; they do not reliably support
+        // writable directory handles. A direct download is safer than aborting the batch.
+        const downloadName = isTeacherCard ? `Teachers_${fileName}` : `${className}_${fileName}`;
+        downloadJpegBlob(blob, downloadName);
+        await new Promise(resolve => setTimeout(resolve, isMobileBrowser ? 450 : 150));
       }
       saved++;
     }
 
     showStatus(rootDir
-      ? `Finished: ${saved} JPEG card(s) saved in Student ID Card 2026-27.${skipped ? ` ${skipped} record(s) skipped.` : ""}`
-      : `Prepared ${saved} JPEG card(s). Files are downloading individually to Downloads; allow multiple downloads if prompted.${skipped ? ` ${skipped} record(s) skipped.` : ""}`);
+      ? `Finished: ${saved} JPEG card(s) saved in Student ID Card 2026-27. Existing files were overwritten.${skipped ? ` ${skipped} record(s) skipped.` : ""}`
+      : `Finished preparing ${saved} JPEG card(s). Your browser is downloading them individually. If asked, allow multiple downloads.${skipped ? ` ${skipped} record(s) skipped.` : ""}`);
   } catch (error) {
     if (error && error.name === "AbortError") {
       showStatus("Folder selection cancelled. No files were saved.");
