@@ -653,7 +653,7 @@ async function hydrateDriveImages(showProgress=false) {
   const driveImages = images.map(img => ({img, id:getDriveFileId(img.dataset.originalSrc || img.src)}))
     .filter(item => item.id && !item.img.dataset.embedded);
   let completed = 0;
-  const batchSize = 2;
+  const batchSize = 4;
   for (let start = 0; start < driveImages.length; start += batchSize) {
     const batch = driveImages.slice(start, start + batchSize);
     await Promise.all(batch.map(async item => {
@@ -702,7 +702,7 @@ function safeFileName(value) {
 }
 function canvasToJpegBlob(canvas) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not create JPEG image.")), "image/jpeg", 0.96);
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not create JPEG image.")), "image/jpeg", 0.90);
   });
 }
 function downloadJpegBlob(blob, fileName) {
@@ -729,6 +729,7 @@ async function saveCardsAsJpeg() {
     showStatus("The JPEG rendering library did not load. Check your internet connection and reload the page.", true);
     return;
   }
+  const isMobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   if (!getImageProxyUrl()) {
     showStatus("The image service URL is not configured. Please contact the administrator.", true);
     return;
@@ -736,14 +737,13 @@ async function saveCardsAsJpeg() {
 
   button.disabled = true;
   try {
-    const isMobileBrowser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
     let rootDir = null;
-    if (!isMobileBrowser && "showDirectoryPicker" in window) {
-      showStatus("Select your Downloads folder in the folder window. Existing card files will be replaced.");
-      const downloadsDir = await window.showDirectoryPicker({ mode: "readwrite" });
-      rootDir = await downloadsDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
+    if ("showDirectoryPicker" in window) {
+      showStatus("Choose the destination folder. A folder named Student ID Card 2026-27 will be created inside it.");
+      const selectedDir = await window.showDirectoryPicker({ mode: "readwrite" });
+      rootDir = await selectedDir.getDirectoryHandle("Student ID Card 2026-27", { create: true });
     } else {
-      showStatus("Preparing JPEG cards for download...");
+      showStatus("This browser cannot create folders directly. JPEG files will be downloaded individually to your Downloads folder.");
     }
     showStatus("Embedding school logo, photos and principal signature...");
     await hydrateDriveImages(true);
@@ -782,7 +782,7 @@ async function saveCardsAsJpeg() {
       }
 
       const canvas = await html2canvas(card, {
-        scale: 4,
+        scale: 2.5,
         backgroundColor: "#ffffff",
         useCORS: false,
         allowTaint: false,
@@ -888,16 +888,17 @@ async function saveCardsAsJpeg() {
         await writable.write(blob);
         await writable.close();
       } else {
-        // Mobile browsers use standard downloads instead of the unsupported folder-writing flow.
-        downloadJpegBlob(blob, fileName);
-        await new Promise(resolve => setTimeout(resolve, 350));
+        // Browsers without folder access can only download individual files.
+        const mobileName = `${className}_${fileName}`;
+        downloadJpegBlob(blob, mobileName);
+        await new Promise(resolve => setTimeout(resolve, 180));
       }
       saved++;
     }
 
     showStatus(rootDir
-      ? `Finished: ${saved} JPEG card(s) saved in Student ID Card 2026-27.${skipped ? ` ${skipped} record(s) skipped because Admission No. was blank.` : ""}`
-      : `Prepared ${saved} JPEG card(s). Your browser should show the downloads; allow multiple downloads if prompted.${skipped ? ` ${skipped} record(s) skipped because Admission No. was blank.` : ""}`);
+      ? `Finished: ${saved} JPEG card(s) saved in Student ID Card 2026-27.${skipped ? ` ${skipped} record(s) skipped.` : ""}`
+      : `Prepared ${saved} JPEG card(s). Files are downloading individually to Downloads; allow multiple downloads if prompted.${skipped ? ` ${skipped} record(s) skipped.` : ""}`);
   } catch (error) {
     if (error && error.name === "AbortError") {
       showStatus("Folder selection cancelled. No files were saved.");
