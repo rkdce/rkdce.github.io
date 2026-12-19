@@ -26,7 +26,8 @@
   .id-card { position:relative; width:54mm; height:85.6mm; overflow:hidden; background:#fff; color:#080808; page-break-inside:avoid; break-inside:avoid; border:0.25mm solid #d8d8d8; }
   .school-head { position:relative; height:27mm; background:linear-gradient(135deg, #ffa900 0 17%, transparent 17%), linear-gradient(180deg, #204d88 0%, #17477f 100%); color:#fff; text-align:center; padding:2.3mm 1mm 0 12.5mm; border-bottom:4mm solid var(--yellow); }
   .school-head:after { content:""; position:absolute; left:0; bottom:-4mm; width:100%; height:4mm; background:var(--yellow); clip-path:polygon(0 0,100% 0,100% 100%,93% 100%,88% 0,0 0); }
-  .logo { position:absolute; left:1mm; top:1.4mm; width:11mm; height:11mm; object-fit:contain; border-radius:50%; background:#fff; padding:.3mm; }
+  .logo { position:absolute; left:1mm; top:1.4mm; width:12mm; height:12mm; object-fit:contain; border-radius:50%; background:#fff; padding:.3mm; }
+  .id-card:not(.teacher-card) .school-head { padding-left:13.5mm; }
   .school-name { font-size:9.5pt; line-height:1.04; font-weight:900; white-space:nowrap; letter-spacing:-.18px; text-shadow:0 .1mm .2mm #102c50; }
   .school-sub { font-size:6.2pt; line-height:1.28; font-weight:800; margin-top:1mm; }
   .photo-wrap { position:absolute; z-index:2; top:17.5mm; left:50%; transform:translateX(-50%); width:18mm; height:21mm; padding:1mm; border:0.45mm solid #111; border-radius:1.5mm; background:#fff; box-shadow:0 0 0 .4mm #d6b45b; }
@@ -865,12 +866,12 @@ async function saveCardsAsJpeg(selectedOnly = false) {
             const label = vertical.querySelector("span") || vertical;
             label.style.cssText = [
               "position:absolute", "display:block",
-              "width:25mm", "height:3.5mm", "left:-10.35mm", "top:10.75mm",
+              "width:27mm", "height:4mm", "left:-11.35mm", "top:10.5mm",
               "box-sizing:border-box", "margin:0", "padding:0",
               "white-space:nowrap", "writing-mode:horizontal-tb",
               "transform:rotate(90deg)", "transform-origin:center center",
               "text-align:center", "font-family:Arial,Helvetica,sans-serif",
-              "font-size:4.3pt", "line-height:3.5mm", "letter-spacing:.08px",
+              "font-size:4.8pt", "line-height:4mm", "letter-spacing:.12px",
               "font-weight:800", "color:#23477f", "background:transparent",
               "border:0"
             ].join(";");
@@ -882,13 +883,13 @@ async function saveCardsAsJpeg(selectedOnly = false) {
             // narrow left-side session rail. No writing-mode is used.
             validity.style.cssText = [
               "position:absolute", "left:-7.7mm", "top:58.3mm",
-              "width:21mm", "height:4mm", "box-sizing:border-box",
-              "display:block", "margin:0", "padding:0",
+              "width:24mm", "height:4.2mm", "left:-9.2mm", "top:58.2mm", "box-sizing:border-box",
+              "display:flex", "align-items:center", "justify-content:center", "margin:0", "padding:0",
               "white-space:nowrap", "writing-mode:horizontal-tb",
               "transform:rotate(-90deg)", "transform-origin:center center",
               "text-align:center", "font-family:Arial,Helvetica,sans-serif",
-              "font-size:5.2pt", "line-height:4mm", "letter-spacing:.35px",
-              "word-spacing:.6px", "font-weight:800", "color:#23477f",
+              "font-size:5.8pt", "line-height:4.2mm", "letter-spacing:.4px",
+              "word-spacing:.7px", "font-weight:800", "color:#23477f",
               "background:transparent", "border:0", "overflow:visible"
             ].join(";");
           }
