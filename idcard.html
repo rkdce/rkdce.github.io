@@ -58,7 +58,7 @@
   .teacher-card .teacher-bottom { position:absolute; z-index:3; }
   .teacher-head { position:absolute; inset:0 0 auto 0; height:13.5mm; box-sizing:border-box; padding:1.5mm 1mm 0 9.5mm; color:#fff; text-align:center; background:linear-gradient(115deg,#102b46 0%,#174e67 68%,#168b86 100%); }
   .teacher-head:after { content:""; position:absolute; left:0; right:0; bottom:0; height:.8mm; background:#d9b66c; }
-  .teacher-card .logo { left:1mm; top:1.7mm; width:8.5mm; height:8.5mm; }
+  .teacher-card .logo { left:1mm; top:1.2mm; width:9.5mm; height:9.5mm; }
   .teacher-school { font-size:9pt; line-height:1.05; font-weight:900; white-space:nowrap; letter-spacing:-.2px; text-align:center; }
   .teacher-sub { margin-top:.7mm; font-size:5.3pt; line-height:1.16; font-weight:800; text-align:center; }
   .faculty-ribbon { position:absolute; top:14.2mm; left:0; right:0; height:3.1mm; background:#e8eff4; color:#174e67; text-align:center; font-size:6.2pt; line-height:3.1mm; font-weight:900; letter-spacing:1px; border-bottom:.2mm solid #d3e0e8; }
@@ -858,20 +858,20 @@ async function saveCardsAsJpeg(selectedOnly = false) {
             // borders/backgrounds.
             vertical.style.cssText = [
               "position:absolute", "right:1mm", "top:49mm",
-              "width:4.3mm", "height:25mm", "box-sizing:border-box",
+              "width:4.1mm", "height:23.5mm", "box-sizing:border-box",
               "display:flex", "align-items:center", "justify-content:center",
-              "background:#fff8d5", "border:0.25mm solid #eadb91",
-              "border-radius:.8mm", "padding:0", "overflow:hidden"
+              "background:#fff8d5", "border:0.2mm solid #eadb91",
+              "border-radius:.65mm", "padding:0", "overflow:hidden"
             ].join(";");
             const label = vertical.querySelector("span") || vertical;
             label.style.cssText = [
               "position:absolute", "display:block",
-              "width:27mm", "height:4mm", "left:-11.35mm", "top:10.5mm",
+              "width:24mm", "height:3.6mm", "left:-9.95mm", "top:9.95mm",
               "box-sizing:border-box", "margin:0", "padding:0",
               "white-space:nowrap", "writing-mode:horizontal-tb",
               "transform:rotate(90deg)", "transform-origin:center center",
               "text-align:center", "font-family:Arial,Helvetica,sans-serif",
-              "font-size:4.8pt", "line-height:4mm", "letter-spacing:.12px",
+              "font-size:4.6pt", "line-height:3.6mm", "letter-spacing:.1px",
               "font-weight:800", "color:#23477f", "background:transparent",
               "border:0"
             ].join(";");
@@ -888,8 +888,8 @@ async function saveCardsAsJpeg(selectedOnly = false) {
               "white-space:nowrap", "writing-mode:horizontal-tb",
               "transform:rotate(-90deg)", "transform-origin:center center",
               "text-align:center", "font-family:Arial,Helvetica,sans-serif",
-              "font-size:5.8pt", "line-height:4.2mm", "letter-spacing:.4px",
-              "word-spacing:.7px", "font-weight:800", "color:#23477f",
+              "font-size:5pt", "line-height:4.2mm", "letter-spacing:.3px",
+              "word-spacing:.55px", "font-weight:800", "color:#23477f",
               "background:transparent", "border:0", "overflow:visible"
             ].join(";");
           }
